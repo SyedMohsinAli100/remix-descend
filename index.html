@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>DESCEND</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="view" aria-label="A slow wave of blue light"></canvas>
+  <div id="critters" aria-hidden="true"></div>
+  <canvas id="ocean" aria-label="A long descent through the ocean"></canvas>
+
+  <button id="begin" class="pill">Click to begin</button>
+
+  <main id="menu" class="screen" inert>
+    <div class="stage">
+      <div class="kicker">Everything is a remix</div>
+      <h1>DESCEND</h1>
+      <div id="cue">Scroll to descend</div>
+    </div>
+  </main>
+
+  <div id="hud" hidden>
+    <button id="back">Menu</button>
+    <button id="auto">Auto descend</button>
+    <div id="zone"><span id="zname"></span><span id="zdepth"></span></div>
+    <div id="bar"><i></i></div>
+    <div id="hint">Scroll to descend</div>
+    <div id="card"><h2></h2><p></p></div>
+  </div>
+  <div id="abyss"></div>
+  <button id="beacon" aria-label="Return to the surface"><i></i><span>Return to the surface</span></button>
+  <canvas id="rise"></canvas>
+  <button id="sound" hidden>Sound on</button>
+
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/ocean-audio.js"></script>
+  <script src="js/wave.js"></script>
+  <script src="js/zones.js"></script>
+  <script src="js/creatures.js"></script>
+  <script src="js/creatures2.js"></script>
+  <script src="js/creatures3.js"></script>
+  <script src="js/creatures4.js"></script>
+  <script src="js/ocean.js"></script>
+  <script src="js/rise.js"></script>
+  <script src="js/critters.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
