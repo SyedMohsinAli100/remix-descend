@@ -199,31 +199,76 @@
     R.glow(W / 2, H / 2, Math.max(W, H) * .6, e.hue, .12 * env);
   };
 
-  // ---- hot vents: a glowing plume rising from a rocky chimney ----
-  make.plume = (e, rule, z, rng) => ({ w: 18 + rng() * 20, cull: 3, stop: z.start + z.len * .9 + .6, worms: [0, 1, 2, 3].map(() => ({ ox: (rng() - .5) * 40, len: 18 + rng() * 26, ph: rng() * 6.28 })) });
+  // ---- the seabed line: one function, so the ground and the vents standing on it always agree ----
+  const groundY = (sy, x, u) => sy + Math.sin(x * .02 / u + 2.4) * 14 * u + Math.sin(x * .05 / u) * 6 * u;
+
+  // geometry of a vent standing on the floor right now (null when nothing of it is on screen)
+  const ventAt = (e, R, sy) => {
+    const { H, W, u } = R;
+    if (R.D > e.stop) return null;                  // the seabed has covered the screen by now
+    const px = e.x * W, foot = groundY(sy, px, u) + 3 * u, base = foot - e.ch * H;
+    if (base > H + 120 * u || base < -.35 * H) return null;
+    return { px, foot, base };
+  };
+
+  // ---- hot vents: the glowing plume. The rock it stands on is painted later, in Creatures.after, so no light can leak onto it ----
+  // (same depth and layer as the ground in zones.js, so it moves with the floor and stays planted on it)
+  let ventCount = 0;                                // spreads the vents along the floor instead of leaving it to chance
+  make.plume = (e, rule, z, rng) => ({ x: .08 + ((ventCount++ % rule.n) + .15 + rng() * .7) / rule.n * .84, z: 4, sc: .75 + rng() * .4, ch: .09 + rng() * .06, w: 18 + rng() * 20, cull: .9, stop: z.start + z.len * .9 + .6, worms: [0, 1, 2, 3].map(() => ({ ox: (rng() - .5) * 40, len: 18 + rng() * 26, ph: rng() * 6.28 })) });
   draw.plume = (e, R, sx, sy) => {
-    const { g, W, H, u, t } = R;
-    if (R.D > e.stop) return;                       // the seabed has covered the screen by now
-    const px = e.x * W, base = sy + .6 * H, N = 22 * R.q | 0;
+    const { g, H, u, t } = R;
+    const v = ventAt(e, R, sy); if (!v) return;
+    const { px, base } = v, sc = e.sc, N = 22 * R.q | 0;
     g.globalCompositeOperation = 'lighter';
     for (let k = 0; k < N; k++) {
       const ph = (k / N + t * .05 * (1 + R.speed * .4) + e.seed) % 1;
-      const y = base - ph * .16 * H, x = px + Math.sin(ph * 5 + t * .8 + k) * (8 + ph * 40) * u * e.layer;
+      const y = base - ph * .16 * H, x = px + Math.sin(ph * 5 + t * .8 + k) * (8 + ph * 40) * u * sc;
       const flick = .75 + .25 * Math.sin(t * 3 + k * 2);
-      R.glow(x, y, (12 + ph * 30) * u * e.layer, lerp(38, 6, ph), Math.pow(1 - ph, 1.5) * .16 * flick, 90, lerp(62, 26, ph));
+      R.glow(x, y, (12 + ph * 30) * u * sc, lerp(38, 6, ph), Math.pow(1 - ph, 1.5) * .16 * flick, 90, lerp(62, 26, ph));
     }
     R.glow(px, base, 90 * u, 30, .55, 95, 60);
-    if (base < H + 300 * u) {                                        // the chimney: a rock column that runs down into the ground
-      g.globalCompositeOperation = 'source-over';
-      const bottom = base + H * .12;                                 // a short stub, not a tall tower
-      const rock = g.createLinearGradient(0, base, 0, bottom);       // it fades into the dark water at its foot
-      rock.addColorStop(0, 'rgba(10,3,4,.97)'); rock.addColorStop(.7, 'rgba(10,3,4,.85)'); rock.addColorStop(1, 'rgba(10,3,4,0)');
+    g.globalCompositeOperation = 'source-over';
+  };
+
+  // the seabed itself is painted in Creatures.after (nothing to do here)
+  make.ground = () => ({ z: 3, cull: .8 });
+  draw.ground = () => {};
+
+  // ---- the solid floor and the vent rock, painted after the water, sparks and glows so nothing shines through them ----
+  const FLOOR = '#030102';
+  let groundEnt = null;
+  Creatures.after = R => {
+    const { g, W, H, u, t, D } = R;
+    groundEnt = groundEnt || R.ents.find(e => e.type === 'ground');
+    const ge = groundEnt; if (!ge) return;
+    const dy = (ge.wy - D) * ge.layer; if (Math.abs(dy) > ge.cull) return;
+    const sy = H * (.5 + dy);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    // the floor: flat, pure black, all the way down
+    g.fillStyle = FLOOR;
+    g.beginPath(); g.moveTo(-5, H + 5);
+    for (let x = -5; x <= W + 35; x += 30) g.lineTo(x, groundY(sy, x, u));
+    g.lineTo(W + 5, H + 5); g.closePath(); g.fill();
+    // its hot edge, a thin line only
+    g.strokeStyle = `hsla(22,100%,55%,${.3 + .12 * Math.sin(t * 2)})`; g.lineWidth = 2 * u;
+    g.beginPath();
+    for (let x = -5; x <= W + 35; x += 30) { const y = groundY(sy, x, u); x > -5 ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+    // the vent mounds: the same black as the floor, so they grow out of it with no seam
+    for (const e of R.ents) {
+      if (e.type !== 'plume') continue;
+      const v = ventAt(e, R, H * (.5 + (e.wy - D) * e.layer)); if (!v) continue;
+      const { px, foot, base } = v, sc = e.sc, bottom = foot + 60 * u, mid = foot - e.ch * H * .35;
+      const rock = g.createLinearGradient(0, base, 0, foot + 26 * u);
+      rock.addColorStop(0, 'rgb(12,4,4)'); rock.addColorStop(.55, 'rgb(4,1,2)'); rock.addColorStop(1, FLOOR);
       g.fillStyle = rock;
-      g.beginPath(); g.moveTo(px - 120 * u, bottom); g.lineTo(px - 26 * u, base + 6 * u);
-      g.quadraticCurveTo(px, base - 8 * u, px + 26 * u, base + 6 * u); g.lineTo(px + 120 * u, bottom); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(px - 125 * u * sc, bottom); g.lineTo(px - 125 * u * sc, foot + 26 * u);
+      g.quadraticCurveTo(px - 46 * u * sc, mid, px - 26 * u * sc, base + 6 * u);
+      g.quadraticCurveTo(px, base - 8 * u, px + 26 * u * sc, base + 6 * u);
+      g.quadraticCurveTo(px + 46 * u * sc, mid, px + 125 * u * sc, foot + 26 * u); g.lineTo(px + 125 * u * sc, bottom); g.closePath(); g.fill();
       g.strokeStyle = 'hsla(24,100%,60%,.6)'; g.lineWidth = 2 * u;
-      g.beginPath(); g.moveTo(px - 26 * u, base + 6 * u); g.quadraticCurveTo(px, base - 8 * u, px + 26 * u, base + 6 * u); g.stroke();
-      g.lineCap = 'round';                                          // tube worms growing on the rim
+      g.beginPath(); g.moveTo(px - 26 * u * sc, base + 6 * u); g.quadraticCurveTo(px, base - 8 * u, px + 26 * u * sc, base + 6 * u); g.stroke();
+      g.lineCap = 'round';                                            // tube worms growing on the rim
       for (const w of e.worms) {
         const x0 = px + w.ox * u, sw = Math.sin(t + w.ph) * 4 * u;
         g.strokeStyle = 'hsla(8,75%,40%,.9)'; g.lineWidth = 3 * u;
@@ -232,22 +277,7 @@
         g.beginPath(); g.moveTo(x0 + sw * 1.6, base - w.len * u); g.lineTo(x0 + sw * 1.8, base - (w.len + 7) * u); g.stroke();
       }
     }
-  };
-
-  // ---- the seabed at the bottom of the vents: solid rock that rises until the screen is black ----
-  make.ground = () => ({ layer: 1, z: 3, cull: 1.4 });
-  draw.ground = (e, R, sx, sy) => {
-    const { g, W, H, u, t } = R;
-    g.fillStyle = '#030102';
-    g.beginPath(); g.moveTo(0, H + 5);
-    for (let x = 0; x <= W + 30; x += 30) g.lineTo(x, sy + Math.sin(x * .02 / u + e.seed) * 14 * u + Math.sin(x * .05 / u) * 6 * u);
-    g.lineTo(W, H + 5); g.closePath(); g.fill();
-    g.globalCompositeOperation = 'lighter';
-    g.strokeStyle = `hsla(22,100%,55%,${.35 + .15 * Math.sin(t * 2)})`; g.lineWidth = 2 * u;
-    g.beginPath();
-    for (let x = 0; x <= W + 30; x += 30) { const y = sy + Math.sin(x * .02 / u + e.seed) * 14 * u + Math.sin(x * .05 / u) * 6 * u; x ? g.lineTo(x, y) : g.moveTo(x, y); }
-    g.stroke();
-    R.glow(W / 2, sy, W * .5, 20, .25, 90, 45);
+    g.lineCap = 'butt';
   };
 
   // ---- tube worms: red tubes with white tips, swaying in the heat ----

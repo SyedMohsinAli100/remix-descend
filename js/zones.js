@@ -11,6 +11,8 @@
 //  sound   what you hear: drone and pad notes (MIDI numbers), water, bells, and special sounds
 //  things  what lives here: { t: kind, n: how many, layer: [far, near], ... }
 
+const VENT_LAYER = 1 / 3;   // parallax of the vents' seabed (1 = moves with the dive, lower = further away and slower)
+
 const ZONES = [
   { id: 'shallows', name: 'The shallows', line: 'Sunlight still reaches you', len: 6, pace: 1,
     top: [34, 158, 168], bot: [8, 66, 94], glow: [110, 240, 225], glowAmt: .5, hue: 182,
@@ -65,11 +67,14 @@ const ZONES = [
              { t: 'vsquid', n: 3, layer: [.8, 1] }, { t: 'gulper', n: 3, layer: [.8, 1] }, { t: 'lfish', n: 4, layer: [.7, 1] }] },
 
   { id: 'vents', name: 'The vents', line: 'Heat from inside the earth', len: 5, pace: .8,
-    top: [64, 16, 10], bot: [26, 5, 8], glow: [255, 110, 40], glowAmt: .6, hue: 18,
+    top: [24, 6, 5], bot: [9, 2, 3], glow: [255, 110, 40], glowAmt: .22, hue: 18,
     rays: 0, caustic: 0, snow: .2, plank: .1, bub: .2, ember: 1, dark: .25, lantern: 1,
     sound: { drone: 26, pad: [38, 45, 50, 53], padVol: .05, water: .1, cutoff: 500,
       bell: { scale: [50, 53, 57], gap: [6, 11], vol: .03 }, rumble: 1, crackle: 1 },
-    things: [{ t: 'plume', n: 6, layer: [.7, 1.05] }, { t: 'shrimp', n: 5, layer: [.7, 1] }, { t: 'ground', n: 1, at: .9 }] },
+    // the seabed and every vent share one depth ('at') and one layer, so the vents stay planted on the floor.
+    // the floor sits on a far, slow layer so it rises gently and the vents stay on screen for a while.
+    things: [{ t: 'plume', n: 6, at: .58, layer: [VENT_LAYER, VENT_LAYER] }, { t: 'shrimp', n: 5, layer: [.7, 1] },
+             { t: 'ground', n: 1, at: .58, layer: [VENT_LAYER, VENT_LAYER] }] },
 
   { id: 'trench', name: 'The trench', line: 'The quietest place on earth', len: 9, pace: .65,
     top: [3, 5, 12], bot: [1, 1, 5], glow: [60, 100, 160], glowAmt: .14, hue: 208,

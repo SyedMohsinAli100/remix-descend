@@ -147,6 +147,7 @@ class Ocean {
     this.sunlight();
     this.drawEntities();
     this.drawMotes(real);
+    if (Creatures.after) Creatures.after(this);   // the solid floor and vent rock, over every glow and spark
     this.drawPulses(real);
     g.restore();
     this.darkness();
