@@ -14,6 +14,7 @@ class OceanSound {
   }
 
   start() {
+    this.hushed = false;
     const s = this.s;
     if (this.started || !s.ctx) return;
     this.started = true;
@@ -82,6 +83,7 @@ class OceanSound {
   hush(seconds = 5) {
     const s = this.s;
     if (!this.started || !s.ctx) return;
+    this.hushed = true;
     this.bus.gain.setTargetAtTime(0, s.ctx.currentTime, seconds / 3);
     if (s.file && !s.fileBad) s.fadeFile(s.file, 0, seconds);
     if (s.oceanFile) s.fadeFile(s.oceanFile, 0, seconds);
@@ -182,6 +184,37 @@ class OceanSound {
   }
 
   // whale song: a slow rising and falling call with a gentle wobble
+  // ---- small touches: jelly notes, the click ripple, a startled deep fish ----
+  // k: 0 at the surface, 1 at the bottom. The deeper, the lower the notes.
+  tone(freq, vol, len, send = .5, type = 'sine') {
+    const s = this.s, ctx = s.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator(), a = ctx.createGain(), snd = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(vol, t + .03); a.gain.exponentialRampToValueAtTime(.0008, t + len);
+    snd.gain.value = send;
+    o.connect(a); a.connect(s.master); a.connect(snd); snd.connect(s.reverb);
+    o.start(t); o.stop(t + len + .1);
+  }
+  touchNote(seed, k) {                                          // a jellyfish notices you
+    if (!this.started || !this.s.ctx || this.hushed) return;
+    const scale = [0, 2, 4, 7, 9], i = Math.floor(((seed || 0) * 7.13) % 1 * 5 + 5) % 5;
+    const midi = 84 - 24 * k + scale[i];
+    this.tone(this.hz(midi), .05 * CONFIG.touchVolume, 2.6, .6);
+    this.tone(this.hz(midi + 12), .012 * CONFIG.touchVolume, 1.8, .7);
+  }
+  pokeNote(k) {                                                 // the click ripple
+    if (!this.started || !this.s.ctx || this.hushed) return;
+    this.tone(this.hz(72 - 24 * k), .06 * CONFIG.touchVolume, 1.8, .55);
+    this.tone(this.hz(79 - 24 * k), .03 * CONFIG.touchVolume, 1.2, .55);
+  }
+  flinchNote() {                                                // a blind deep fish bolts: one low soft thump
+    if (!this.started || !this.s.ctx || this.hushed) return;
+    const s = this.s, ctx = s.ctx, t = ctx.currentTime, o = ctx.createOscillator(), a = ctx.createGain();
+    o.frequency.setValueAtTime(78, t); o.frequency.exponentialRampToValueAtTime(38, t + .6);
+    a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(.12 * CONFIG.touchVolume, t + .04); a.gain.exponentialRampToValueAtTime(.001, t + .8);
+    o.connect(a); a.connect(s.master); a.connect(s.reverb); o.start(t); o.stop(t + .9);
+  }
+
   // ---- recorded whale calls ----
   loadWhales() {
     if (this.whaleBufs || this._loading || !CONFIG.whaleTracks) return;
@@ -211,10 +244,10 @@ class OceanSound {
     return len;
   }
 
-  // the whale swims past: its call, first recording
+  // the whale swims past: its call, second recording (whale2.mp3)
   whale() {
     if (!this.started || !this.s.ctx) return;
-    const b = this.whaleBufs && this.whaleBufs[0];
+    const b = this.whaleBufs && this.whaleBufs[1];
     if (b) { this.call(b, { vol: CONFIG.whaleVolume, rate: 1, send: .35, fadeIn: 1.2, fadeOut: 2.2 }); return; }
     const ctx = this.s.ctx, t = ctx.currentTime;
     [1, 1.5].forEach((ratio, k) => {

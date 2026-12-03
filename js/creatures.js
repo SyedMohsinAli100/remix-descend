@@ -34,10 +34,11 @@ const Creatures = { make: {}, draw: {} };
     for (const f of e.fish) {
       let x = px + f.ox * spread * 1.4 + Math.sin(t * .7 + f.ph) * 8 * u;
       let y = y0 + f.oy * spread * .55 + Math.cos(t * .9 + f.ph) * 6 * u;
-      if (lamp.on) {                                   // fish dart away from your lantern
-        const dx = x - lamp.x, dy = y - lamp.y, d = Math.hypot(dx, dy) || 1, k = 1 - d / (150 * u);
-        if (k > 0) { x += dx / d * k * 50 * u; y += dy / d * k * 50 * u; }
+      if (lamp.on) {                                   // fish scatter from your lantern, then drift back together
+        const dx = x - lamp.x, dy = y - lamp.y, d = Math.hypot(dx, dy) || 1, k = 1 - d / (190 * u);
+        if (k > 0) { const kk = k * k * (3 - 2 * k) * (1 + Math.min(1, Math.hypot(lamp.vx || 0, lamp.vy || 0) / (700 * u))); x += dx / d * kk * 60 * u; y += dy / d * kk * 60 * u; }
       }
+      if (R.pulses && R.pulses.length) { const s = R.shock(x, y); x += s.x; y += s.y; }
       const wag = Math.sin(t * 9 + f.ph) * .3 * L, d = e.dir, l = L * f.sz;
       g.moveTo(x + l * .5, y);
       g.ellipse(x, y, l * .5, l * .2, 0, 0, TAU);
@@ -51,26 +52,39 @@ const Creatures = { make: {}, draw: {} };
 
   // ---- jellyfish (from your sketch) ----
   make.jelly = (e, rule, z, rng) => ({
-    hue: pick(rule.hue || [180, 200], rng), r: (34 + rng() * 40) * pick(rule.size || [.8, 1.2], rng),
+    hue: (() => {                                   // shades of blue and pink, with some cyan and violet
+      const bands = [[198, 222], [215, 240], [318, 345], [330, 350], [296, 318], [182, 198]], b = bands[Math.floor(rng() * bands.length)];
+      return b[0] + rng() * (b[1] - b[0]);
+    })(), r: (34 + rng() * 40) * pick(rule.size || [.8, 1.2], rng),
     tent: 5 + Math.floor(rng() * 3), cull: .9 });
   draw.jelly = (e, R, sx, sy) => {
     const { g, u, t } = R;
     const r = e.r * u * (.6 + e.layer * .6), ph = t * 2 + e.seed;
-    const pulse = 1 + Math.sin(ph * .7) * .09;
-    const x = sx + Math.sin(ph * .25) * 18 * u, y = sy + Math.sin(ph * .35) * 10 * u;
+    let x = sx + Math.sin(ph * .25) * 18 * u, y = sy + Math.sin(ph * .35) * 10 * u;
+    // come close and it wakes up: it pulses faster and glows, and drifts gently away, with one soft note
+    const lp = R.lamp, dl = lp.on ? Math.hypot(x - lp.x, y - lp.y) : 9999;
+    let near = Math.max(0, 1 - dl / (230 * u));
+    if (R.pulses && R.pulses.length) near = Math.min(1, near + R.shock(x, y).f);
+    e.nv = (e.nv || 0) + (near - (e.nv || 0)) * (1 - Math.exp(-(R.dt || .016) * 1.2));
+    if (near > .55 && !e.touched && t - (e.lastTouch || -9) > 2.5) { e.touched = true; e.lastTouch = t; if (R.cb && R.cb.touch) R.cb.touch(e.seed); }
+    else if (near < .25) e.touched = false;
+    if (e.nv > .01 && dl > 1) { x += (x - lp.x) / dl * e.nv * 12 * u; y += (y - lp.y) / dl * e.nv * 12 * u; }
+    e.pp = (e.pp === undefined ? ph * .7 : e.pp) + (R.dt || .016) * 1.4 * (1 + e.nv * .6);   // phase is accumulated, never recomputed, so it can't jump
+    const pulse = 1 + Math.sin(e.pp) * (.09 + .05 * e.nv);
     const w = r * 2 * pulse, h = r * 1.5 / pulse;
-    const lit = 1 + R.light(x, y, 300 * u) * 1.6;
+    const lit = 1 + R.light(x, y, 300 * u) * 1.6 + e.nv * 1.2;
     const alive = R.edge(y, r * 3) * lit;
     if (alive < .02) return;
     g.globalCompositeOperation = 'lighter';
-    R.glow(x, y + h * .3, w * 1.6, e.hue, .22 * alive);
-    g.fillStyle = `hsla(${e.hue},45%,70%,${clamp(.1 * alive)})`;
-    g.strokeStyle = `hsla(${e.hue},40%,80%,${clamp(.5 * alive)})`;
+    R.glow(x, y + h * .3, w * 1.6, e.hue, .22 * alive, 85, 60);
+    g.globalCompositeOperation = 'source-over';       // normal blending keeps pink pink, even against bright water
+    g.fillStyle = `hsla(${e.hue},80%,66%,${clamp(.26 * alive)})`;
+    g.strokeStyle = `hsla(${e.hue},75%,72%,${clamp(.8 * alive)})`;
     g.lineWidth = 1.2 * u;
     g.beginPath(); g.ellipse(x, y, w / 2, h / 2, 0, 0, TAU); g.fill(); g.stroke();
-    g.fillStyle = `hsla(${e.hue + 15},40%,80%,${clamp(.14 * alive)})`;
+    g.fillStyle = `hsla(${e.hue + 12},80%,78%,${clamp(.3 * alive)})`;
     g.beginPath(); g.ellipse(x, y + h * .1, w * .25, h * .25, 0, 0, TAU); g.fill();
-    g.strokeStyle = `hsla(${e.hue},50%,75%,${clamp(.32 * alive)})`;
+    g.strokeStyle = `hsla(${e.hue},75%,70%,${clamp(.55 * alive)})`;
     g.lineWidth = u;
     g.beginPath();
     for (let k = 0; k < e.tent; k++) {

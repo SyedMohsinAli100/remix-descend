@@ -19,7 +19,9 @@ const ZONES = [
       bell: { scale: [69, 73, 76, 81, 85], gap: [3, 6], vol: .04 } },
     things: [{ t: 'school', n: 5, layer: [.5, .95], hue: [172, 196], light: 74 },
              { t: 'jelly', n: 2, layer: [.5, .7], hue: [175, 195], size: [.7, .9] },
-             { t: 'turtle', n: 1, at: .55 }] },
+             { t: 'turtle', n: 1, at: .55 },
+             { t: 'reef', n: 1, at: .08, kind: 'clown' }, { t: 'reef', n: 1, at: .27, mix: true },
+             { t: 'reef', n: 1, at: .46, kind: 'tang' }, { t: 'reef', n: 1, at: .66, mix: true }, { t: 'reef', n: 1, at: .86, kind: 'clown' }] },
 
   { id: 'kelp', name: 'Kelp forest', line: 'Tall, slow and green', len: 7, pace: 1,
     top: [14, 112, 100], bot: [4, 46, 56], glow: [120, 255, 170], glowAmt: .4, hue: 150,
@@ -45,7 +47,7 @@ const ZONES = [
     sound: { drone: 26, pad: [50, 57, 62, 64], padVol: .035, water: .12, cutoff: 600,
       bell: { scale: [62, 69, 74, 81], gap: [6, 11], vol: .03 } },
     things: [{ t: 'jelly', n: 2, layer: [.4, .5], hue: [200, 215], size: [1.1, 1.4] },
-             { t: 'manta', n: 1, at: .22 }, { t: 'whale', n: 1, at: .65 }, { t: 'calf', n: 1, at: .65 }, { t: 'sunfish', n: 1, at: .9 }] },
+             { t: 'manta', n: 1, at: .22 }, { t: 'whale', n: 1, at: .65 }, { t: 'calf', n: 1, at: .65 }] },
 
   { id: 'chain', name: 'Drifting chains', line: 'Living lights, linked together', len: 5, pace: .9,
     top: [5, 12, 30], bot: [2, 6, 16], glow: [60, 200, 200], glowAmt: .22, hue: 200,
@@ -62,7 +64,7 @@ const ZONES = [
     things: [{ t: 'angler', n: 6, layer: [.7, 1] }, { t: 'eyes', n: 16, layer: [.8, 1] },
              { t: 'vsquid', n: 3, layer: [.8, 1] }, { t: 'gulper', n: 3, layer: [.8, 1] }, { t: 'lfish', n: 4, layer: [.7, 1] }] },
 
-  { id: 'vents', name: 'The vents', line: 'Heat from inside the earth', len: 7, pace: .8,
+  { id: 'vents', name: 'The vents', line: 'Heat from inside the earth', len: 5, pace: .8,
     top: [64, 16, 10], bot: [26, 5, 8], glow: [255, 110, 40], glowAmt: .6, hue: 18,
     rays: 0, caustic: 0, snow: .2, plank: .1, bub: .2, ember: 1, dark: .25, lantern: 1,
     sound: { drone: 26, pad: [38, 45, 50, 53], padVol: .05, water: .1, cutoff: 500,

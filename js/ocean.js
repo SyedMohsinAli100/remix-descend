@@ -18,7 +18,8 @@ class Ocean {
     this.active = false;
     this.D = 0; this.target = 0; this.speed = 0;
     this.t = 0; this.enterT = 0; this.auto = false;
-    this.P = {}; this.lamp = { x: 0, y: 0, tx: 0, ty: 0, on: true };
+    this.P = {}; this.lamp = { x: 0, y: 0, tx: 0, ty: 0, on: true, vx: 0, vy: 0 };
+    this.pulses = []; this._sh = { x: 0, y: 0, f: 0 };
     this.idle = 99; this.lastZone = -1;
     this.q = 1; this.res = 1; this.slow = 0;
     this.sprites = {}; this.pings = []; this.ending = false; this.endT = 0; this.endFired = false;
@@ -146,6 +147,7 @@ class Ocean {
     this.sunlight();
     this.drawEntities();
     this.drawMotes(real);
+    this.drawPulses(real);
     g.restore();
     this.darkness();
     this.drawPings(real);
@@ -159,7 +161,47 @@ class Ocean {
       l.tx = this.W * (.5 + .28 * Math.sin(this.t * .23)); l.ty = this.H * (.5 + .22 * Math.sin(this.t * .31 + 1));
     }
     const f = 1 - Math.exp(-real * (this.idle > 3.5 ? 1.5 : 12));
+    const px = l.x, py = l.y;
     l.x += (l.tx - l.x) * f; l.y += (l.ty - l.y) * f;
+    const k = 1 - Math.exp(-real * 12);                                  // smoothed speed of the lantern, in pixels per second
+    l.vx += ((l.x - px) / Math.max(real, .001) - l.vx) * k; l.vy += ((l.y - py) / Math.max(real, .001) - l.vy) * k;
+  }
+
+  // ---- touch: a click sends a soft ripple through the water that startles the small creatures ----
+  poke(x, y) {
+    const r = this.canvas.width / innerWidth;
+    this.pulses.push({ x: x * r, y: y * r, age: 0 });
+    if (this.pulses.length > 4) this.pulses.shift();
+    if (this.cb.poke) this.cb.poke(this.D / Zones.total);
+  }
+
+  // how hard the ripples push a point right now (reuses one object, no garbage)
+  shock(x, y) {
+    const s = this._sh; s.x = 0; s.y = 0; s.f = 0;
+    for (const p of this.pulses) {
+      const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1, front = p.age * 520 * this.u, w = 90 * this.u;
+      const k = Math.exp(-(((d - front) / w) ** 2)) * Math.max(0, 1 - p.age / 1.4);
+      if (k > .02) { s.x += dx / d * k * 60 * this.u; s.y += dy / d * k * 60 * this.u; s.f += k; }
+    }
+    return s;
+  }
+
+  drawPulses(real) {
+    if (!this.pulses.length) return;
+    const g = this.g, u = this.u;
+    g.globalCompositeOperation = 'lighter';
+    for (const p of this.pulses) {
+      p.age += real;
+      const a = Math.max(0, 1 - p.age / 1.4), r = Math.max(8, p.age * 520 * u);
+      const gr = g.createRadialGradient(p.x, p.y, r * .55, p.x, p.y, r);          // a soft wave front, no hard line
+      const h = this.P.hue || 190;
+      gr.addColorStop(0, `hsla(${h},70%,70%,0)`);
+      gr.addColorStop(.8, `hsla(${h},70%,70%,${.1 * a})`);
+      gr.addColorStop(1, `hsla(${h},70%,70%,0)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, r, 0, 6.283); g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+    this.pulses = this.pulses.filter(p => p.age < 1.4);
   }
 
   // lower the detail if the frame rate stays low
@@ -284,7 +326,18 @@ class Ocean {
       else if (m.kind === 'bub') { y -= (24 + 40 * m.r) * u * real; x += Math.sin(t * 2 + m.seed) * .4 * u; }
       else if (m.kind === 'ember') { y -= (50 + 110 * m.r) * u * real; x += Math.sin(t * 3 + m.seed) * 1.2 * u; }
       else { y -= .05 * u * m.r; x += Math.sin(t * .6 + m.seed) * .25 * u; }
-      const d = Math.hypot(x - l.x, y - l.y), pullR = 230 * u;
+      let d = Math.hypot(x - l.x, y - l.y);
+      if (m.kind !== 'bub') {                                       // the lantern drags the water along as it moves: a wake
+        const wr = 200 * u;
+        if (d < wr) { const k = (1 - d / wr) * Math.min(1, real * 9); m.vx += (l.vx * .5 - m.vx) * k; m.vy += (l.vy * .5 - m.vy) * k; }
+        const sh = this.pulses.length ? this.shock(x, y) : null;
+        if (sh && sh.f > .05) { m.vx += sh.x * 6 * real * 10; m.vy += sh.y * 6 * real * 10; }
+        x += m.vx * real; y += m.vy * real;
+        const dec = Math.exp(-real * 1.8); m.vx *= dec; m.vy *= dec;
+        d = Math.hypot(x - l.x, y - l.y);
+      }
+      const wake = Math.min(1.5, Math.hypot(m.vx, m.vy) / (260 * u));
+      const pullR = 230 * u;
       if (d < pullR && d > 1 && m.kind !== 'bub') {              // the lantern draws specks toward it
         const k = (1 - d / pullR) * 38 * u * real;
         x += (l.x - x) / d * k; y += (l.y - y) / d * k;
@@ -292,7 +345,7 @@ class Ocean {
       if (y < -12) { y = H + 12; x = Math.random() * W; } else if (y > H + 12) { y = -12; x = Math.random() * W; }
       if (x < -12) x = W + 12; else if (x > W + 12) x = -12;
       m.x = x / W; m.y = y / H;
-      const lit = 1 + Math.max(0, 1 - d / (260 * u * this.lr)) * 1.6, ramp = Math.min(1, (wgt * this.q - m.th) * 4);
+      const lit = 1 + Math.max(0, 1 - d / (260 * u * this.lr)) * 1.6 + wake * 1.4, ramp = Math.min(1, (wgt * this.q - m.th) * 4);
       if (m.kind === 'snow') {
         const a = (.2 + .4 * m.layer * lit / 2.6) * ramp, s = (1 + 2 * m.r) * u * (.5 + m.layer * .7);
         (seen.snow = seen.snow || []).push(x, y, s, a);

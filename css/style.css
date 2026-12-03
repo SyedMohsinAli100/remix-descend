@@ -96,3 +96,10 @@ h1 { font-size: clamp(52px, 12.5vw, 190px); font-weight: 800; letter-spacing: .0
 #beacon:focus-visible { outline: none; }
 @keyframes beacon { 50% { transform: scale(1.35); opacity: .75; } }
 @media (prefers-reduced-motion: reduce) { #beacon i { animation: none; } }
+
+/* turtle and fish swimming across the menu */
+.critter.swim { inset: 0; width: 100vw; height: 100vh; }
+.critter.swim.go { animation: swim var(--life) linear forwards; }
+@keyframes swim { 0% { opacity: 0; } 6%, 92% { opacity: .65; } 100% { opacity: 0; } }
+
+.critter.swim { transition: rotate .8s ease; }

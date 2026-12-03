@@ -200,7 +200,7 @@
   };
 
   // ---- hot vents: a glowing plume rising from a rocky chimney ----
-  make.plume = (e, rule, z, rng) => ({ w: 18 + rng() * 20, cull: 7, stop: z.start + z.len * .9 + .6, worms: [0, 1, 2, 3].map(() => ({ ox: (rng() - .5) * 40, len: 18 + rng() * 26, ph: rng() * 6.28 })) });
+  make.plume = (e, rule, z, rng) => ({ w: 18 + rng() * 20, cull: 3, stop: z.start + z.len * .9 + .6, worms: [0, 1, 2, 3].map(() => ({ ox: (rng() - .5) * 40, len: 18 + rng() * 26, ph: rng() * 6.28 })) });
   draw.plume = (e, R, sx, sy) => {
     const { g, W, H, u, t } = R;
     if (R.D > e.stop) return;                       // the seabed has covered the screen by now
@@ -208,17 +208,19 @@
     g.globalCompositeOperation = 'lighter';
     for (let k = 0; k < N; k++) {
       const ph = (k / N + t * .05 * (1 + R.speed * .4) + e.seed) % 1;
-      const y = base - ph * 1.3 * H, x = px + Math.sin(ph * 5 + t * .8 + k) * (8 + ph * 55) * u * e.layer;
+      const y = base - ph * .16 * H, x = px + Math.sin(ph * 5 + t * .8 + k) * (8 + ph * 40) * u * e.layer;
       const flick = .75 + .25 * Math.sin(t * 3 + k * 2);
-      R.glow(x, y, (14 + ph * 70) * u * e.layer, lerp(38, 6, ph), Math.pow(1 - ph, 1.5) * .16 * flick, 90, lerp(62, 26, ph));
+      R.glow(x, y, (12 + ph * 30) * u * e.layer, lerp(38, 6, ph), Math.pow(1 - ph, 1.5) * .16 * flick, 90, lerp(62, 26, ph));
     }
     R.glow(px, base, 90 * u, 30, .55, 95, 60);
     if (base < H + 300 * u) {                                        // the chimney: a rock column that runs down into the ground
       g.globalCompositeOperation = 'source-over';
-      const bottom = base + H * 8;
-      g.fillStyle = 'rgba(10,3,4,.97)';
-      g.beginPath(); g.moveTo(px - 300 * u, bottom); g.lineTo(px - 26 * u, base + 6 * u);
-      g.quadraticCurveTo(px, base - 8 * u, px + 26 * u, base + 6 * u); g.lineTo(px + 300 * u, bottom); g.closePath(); g.fill();
+      const bottom = base + H * .12;                                 // a short stub, not a tall tower
+      const rock = g.createLinearGradient(0, base, 0, bottom);       // it fades into the dark water at its foot
+      rock.addColorStop(0, 'rgba(10,3,4,.97)'); rock.addColorStop(.7, 'rgba(10,3,4,.85)'); rock.addColorStop(1, 'rgba(10,3,4,0)');
+      g.fillStyle = rock;
+      g.beginPath(); g.moveTo(px - 120 * u, bottom); g.lineTo(px - 26 * u, base + 6 * u);
+      g.quadraticCurveTo(px, base - 8 * u, px + 26 * u, base + 6 * u); g.lineTo(px + 120 * u, bottom); g.closePath(); g.fill();
       g.strokeStyle = 'hsla(24,100%,60%,.6)'; g.lineWidth = 2 * u;
       g.beginPath(); g.moveTo(px - 26 * u, base + 6 * u); g.quadraticCurveTo(px, base - 8 * u, px + 26 * u, base + 6 * u); g.stroke();
       g.lineCap = 'round';                                          // tube worms growing on the rim

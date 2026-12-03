@@ -1,4 +1,4 @@
-// The things that live in the water, part 4: seahorse, small squid, comb jelly, shark, sunfish,
+// The things that live in the water, part 4: seahorse, small squid, comb jelly, shark, reef fish,
 // salps, vampire squid, gulper eel, lanternfish, vent shrimp, amphipods.
 (() => {
   const TAU = Math.PI * 2;
@@ -97,30 +97,6 @@
     g.restore();
   };
 
-  // ---- sunfish (marine snow): a huge, flat, slightly silly disc ----
-  make.sunfish = () => ({ layer: 1, z: .5, cull: 2 });
-  draw.sunfish = (e, R) => {
-    const { g, W, H, u, t } = R;
-    const p = (R.D - (e.wy - 1.4)) / 2.8;
-    if (p <= -.1 || p >= 1.1) return;
-    const S = Math.min(W, H) * .34, cx = lerp(1.25, -.25, p) * W, cy = H * (.45 + .04 * Math.sin(p * 4 + e.seed));
-    const lit = R.light(cx, cy, S), flap = Math.sin(t * 1.4) * S * .08;
-    g.save(); g.translate(cx, cy);
-    const grad = g.createLinearGradient(0, -S * .4, 0, S * .4);
-    grad.addColorStop(0, 'rgba(60,84,112,.94)'); grad.addColorStop(1, 'rgba(112,140,166,.92)');
-    g.fillStyle = grad; g.strokeStyle = `hsla(205,40%,75%,${.25 + lit * .5})`; g.lineWidth = 1.8 * u;
-    g.beginPath(); g.moveTo(S * .05, -S * .3); g.quadraticCurveTo(S * .3, -S * .8 + flap, S * .46, -S * .22); g.closePath(); g.fill(); g.stroke();     // fins
-    g.beginPath(); g.moveTo(S * .05, S * .3); g.quadraticCurveTo(S * .3, S * .8 - flap, S * .46, S * .22); g.closePath(); g.fill(); g.stroke();
-    g.beginPath(); g.ellipse(0, 0, S * .32, S * .34, 0, 0, TAU); g.fill(); g.stroke();                                                                  // body
-    g.beginPath(); g.moveTo(S * .3, -S * .22);                                                                                                        // the frilly back edge
-    for (let i = 0; i <= 8; i++) g.lineTo(S * (.36 + (i % 2) * .025), -S * .22 + i * S * .055);
-    g.stroke();
-    g.fillStyle = 'rgba(210,230,245,.85)'; g.beginPath(); g.arc(-S * .2, -S * .06, S * .018, 0, TAU); g.fill();
-    g.fillStyle = 'rgba(0,0,0,.8)'; g.beginPath(); g.arc(-S * .205, -S * .06, S * .009, 0, TAU); g.fill();
-    g.fillStyle = 'rgba(30,45,64,.9)'; g.beginPath(); g.ellipse(-S * .33, S * .02, S * .02, S * .014, 0, 0, TAU); g.fill();
-    g.restore();
-  };
-
   // ---- salps: clear barrels linked in a line, pulsing ----
   make.salps = (e, rule, z, rng) => ({ n: 9, len: .7 + rng() * .4, hue: 170 + rng() * 40, amp: 30 + rng() * 30, ph: rng() * TAU, cull: .9 });
   draw.salps = (e, R, sx, sy) => {
@@ -193,16 +169,95 @@
   make.lfish = (e, rule, z, rng) => ({ fish: shoal(rng, 14), dir: rng() < .5 ? -1 : 1, speed: .01 + rng() * .012, size: .9 + rng() * .5, yoff: (rng() - .5) * .3, cull: .9 });
   draw.lfish = (e, R, sx, sy) => {
     const { g, W, H, u, t, lamp } = R;
-    const px = ((((e.x * 1.5 + e.dir * t * e.speed * 1.5) % 1.5) + 1.5) % 1.5 - .25) * W, y0 = sy + e.yoff * H, spread = 60 * u * e.size;
+    const dt = R.dt || .016;
+    if (e.pt === undefined) { e.pt = t; e.daz = 0; e.dzT = 0; e.flinch = 0; }
+    const y0 = sy + e.yoff * H, spread = 60 * u * e.size;
+    const px = ((((e.x * 1.5 + e.dir * e.pt * e.speed * 1.5) % 1.5) + 1.5) % 1.5 - .25) * W;
     const edge = R.edge(y0, 100 * u);
     if (edge < .02) return;
-    g.globalCompositeOperation = 'lighter';
-    for (const f of e.fish) {
-      let x = px + f.ox * spread * 1.4 + Math.sin(t * .6 + f.ph) * 8 * u, y = y0 + f.oy * spread * .5 + Math.cos(t * .8 + f.ph) * 6 * u;
-      if (lamp.on) { const dx = x - lamp.x, dy = y - lamp.y, d = Math.hypot(dx, dy) || 1, k = 1 - d / (140 * u); if (k > 0) { x += dx / d * k * 55 * u; y += dy / d * k * 55 * u; } }
-      const tw = .55 + .45 * Math.sin(t * 2 + f.ph);
-      for (let k = 0; k < 3; k++) R.glow(x - e.dir * (k - 1) * 3.4 * u, y + 2.5 * u, 3.2 * u * e.size, 170 + k * 28, .6 * tw * edge, 80, 62);
+    // they are blind and used to the dark, so the lantern dazzles them: they stall, go pale, then bolt.
+    // Fast movement (or a click) startles them too.
+    const dist = lamp.on ? Math.hypot(px - lamp.x, y0 - lamp.y) : 9999;
+    const dz = Math.max(0, 1 - dist / (210 * u * R.lr));
+    e.daz += (dz - e.daz) * (1 - Math.exp(-dt * 3));
+    e.pt += dt * (1 - .92 * e.daz);                                       // swimming slows almost to a stop in the light
+    e.dzT = Math.max(0, Math.min(2, e.dzT + dt * (dz > .45 ? 1 : -.6)));
+    const fast = Math.hypot(lamp.vx || 0, lamp.vy || 0) > 650 * u && dist < 320 * u * R.lr;
+    const click = R.pulses && R.pulses.length && R.shock(px, y0).f > .25;
+    if ((e.dzT > 1.4 || fast || click) && e.flinch < .25) {
+      e.flinch = 1; e.dzT = 0;
+      if (R.cb && R.cb.flinch && t - (e.lastFlinch || -9) > 1.5) { e.lastFlinch = t; R.cb.flinch(); }
     }
+    e.flinch *= Math.exp(-dt * 1.1);
+    const away = dist < 9000 ? Math.sign(px - lamp.x) || e.dir : e.dir;
+    g.globalCompositeOperation = 'lighter';
+    const sat = 80 * (1 - .65 * e.daz), dim = 1 - .35 * e.daz;
+    for (const f of e.fish) {
+      let x = px + f.ox * spread * 1.4 + Math.sin(t * .6 + f.ph) * 8 * u + away * e.flinch * (130 + 40 * f.sz) * u * (1 - e.flinch * .3);
+      let y = y0 + f.oy * spread * .5 + Math.cos(t * .8 + f.ph) * 6 * u + (f.oy - .0) * e.flinch * 30 * u;
+      const tw = .55 + .45 * Math.sin(t * 2 + f.ph);
+      for (let k = 0; k < 3; k++) R.glow(x - e.dir * (k - 1) * 3.4 * u, y + 2.5 * u, 3.2 * u * e.size, 170 + k * 28, .6 * tw * edge * dim, sat, 62);
+    }
+  };
+
+  // ---- reef fish (shallows): bright orange-and-white clownfish and blue tangs, in small groups ----
+  // never more than two together. rule.mix puts one clownfish and one blue tang side by side; otherwise
+  // it is one or two of the same kind (rule.kind).
+  make.reef = (e, rule, z, rng) => {
+    const kind = rule.kind || (rng() < .5 ? 'clown' : 'tang');
+    const kinds = rule.mix ? (rng() < .5 ? ['clown', 'tang'] : ['tang', 'clown']) : (rng() < .5 ? [kind] : [kind, kind]);
+    return {
+      dir: rng() < .5 ? -1 : 1, speed: .02 + rng() * .015, size: .9 + rng() * .35, yoff: (rng() - .5) * .3, cull: .9,
+      fish: kinds.map((k, i) => ({ kind: k, ox: (i - (kinds.length - 1) / 2) * 1.3, oy: (rng() - .5) * .8, ph: rng() * TAU, sz: .9 + rng() * .25 })),
+    };
+  };
+  draw.reef = (e, R, sx, sy) => {
+    const { g, W, H, u, t, lamp } = R;
+    const px = ((((e.x * 1.5 + e.dir * t * e.speed * 1.5) % 1.5) + 1.5) % 1.5 - .25) * W, y0 = sy + e.yoff * H;
+    const edge = R.edge(y0, 100 * u);
+    if (edge < .02) return;
+    const d = e.dir;
+    g.globalCompositeOperation = 'source-over';
+    for (const f of e.fish) {
+      let x = px + f.ox * 55 * u * e.size + Math.sin(t * .7 + f.ph) * 8 * u, y = y0 + f.oy * 30 * u * e.size + Math.cos(t * .9 + f.ph) * 5 * u;
+      if (lamp.on) {                                              // they dart away from your lantern, then come back
+        const dx = x - lamp.x, dy = y - lamp.y, dd = Math.hypot(dx, dy) || 1, k = 1 - dd / (200 * u);
+        if (k > 0) { const kk = k * k * (3 - 2 * k); x += dx / dd * kk * 70 * u; y += dy / dd * kk * 40 * u; }
+      }
+      if (R.pulses && R.pulses.length) { const s = R.shock(x, y); x += s.x; y += s.y; }
+      const L = 34 * u * e.size * f.sz, wag = Math.sin(t * 6 + f.ph) * .18;
+      g.save(); g.translate(x, y); g.scale(d, 1); g.globalAlpha = edge;
+      const body = () => { g.beginPath(); g.ellipse(0, 0, L * .5, L * (f.kind === 'tang' ? .34 : .27), 0, 0, TAU); };
+      // tail
+      g.save(); g.translate(-L * .46, 0); g.rotate(wag);
+      g.fillStyle = f.kind === 'tang' ? 'hsl(50,95%,56%)' : 'hsl(22,95%,54%)';
+      g.beginPath(); g.moveTo(L * .08, 0); g.lineTo(-L * .3, -L * .24); g.quadraticCurveTo(-L * .2, 0, -L * .3, L * .24); g.closePath(); g.fill();
+      g.restore();
+      // dorsal fin
+      g.fillStyle = f.kind === 'tang' ? 'hsl(222,85%,40%)' : 'hsl(20,92%,50%)';
+      g.beginPath(); g.moveTo(-L * .25, -L * (f.kind === 'tang' ? .3 : .24)); g.quadraticCurveTo(0, -L * .52, L * .24, -L * (f.kind === 'tang' ? .28 : .22)); g.closePath(); g.fill();
+      // body
+      g.fillStyle = f.kind === 'tang' ? 'hsl(214,88%,52%)' : 'hsl(22,96%,55%)';
+      body(); g.fill();
+      g.save(); body(); g.clip();
+      if (f.kind === 'clown') {                                    // three white bands edged in dark
+        for (const bx of [-.2, .08, .34]) {
+          g.fillStyle = 'rgba(30,10,5,.55)'; g.fillRect(L * (bx - .008), -L, L * .13, L * 2);
+          g.fillStyle = 'rgba(255,255,255,.95)'; g.fillRect(L * bx, -L, L * .1, L * 2);
+        }
+      } else {                                                     // the dark palette-shaped marking
+        g.strokeStyle = 'hsl(230,70%,14%)'; g.lineWidth = L * .13; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(L * .3, -L * .22); g.quadraticCurveTo(-L * .1, -L * .3, -L * .3, -L * .02); g.quadraticCurveTo(-L * .1, L * .1, L * .15, L * .02); g.stroke();
+      }
+      g.restore();
+      // pectoral fin, eye
+      g.fillStyle = f.kind === 'tang' ? 'hsl(52,95%,58%)' : 'hsl(20,92%,50%)';
+      g.beginPath(); g.ellipse(L * .08, L * .08 + Math.sin(t * 7 + f.ph) * L * .02, L * .12, L * .06, .5, 0, TAU); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(L * .3, -L * .05, L * .06, 0, TAU); g.fill();
+      g.fillStyle = '#10151c'; g.beginPath(); g.arc(L * .315, -L * .05, L * .033, 0, TAU); g.fill();
+      g.restore();
+    }
+    g.globalAlpha = 1;
   };
 
   // ---- shrimp (vents): pale swimmers in the warm water ----

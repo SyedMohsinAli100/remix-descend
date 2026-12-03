@@ -10,8 +10,6 @@ const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DIVE_TIME = 2.8, RISE_TIME = 4.6;
 
 const glass = new Wave($('view'));
-const stageEl = document.querySelector('#menu .stage');
-let tiltX = 0, tiltY = 0;
 const ocean = new Ocean($('ocean'));
 const oceanSound = new OceanSound(sound);
 const critters = new Critters(ocean, $('critters'));
@@ -133,6 +131,9 @@ let zoneShown = -1;
 const oceanCallbacks = {
   whale: () => oceanSound.whale(),
   eye: () => oceanSound.eyeSting(),
+  touch: seed => oceanSound.touchNote(seed, Math.min(1, ocean.D / Zones.total)),
+  poke: k => oceanSound.pokeNote(k),
+  flinch: () => oceanSound.flinchNote(),
   end: () => reachFloor(),
   zone(zone, index) {
     if (index === zoneShown) return;
@@ -197,7 +198,7 @@ addEventListener('pointerdown', e => {
   if (e.target.closest('#sound, #hud button')) return;
   if (state.mode === 'menu') descend();
   if (state.mode === 'floor') ascend();
-  if (state.mode === 'ocean') { ocean.pointer(e.clientX, e.clientY, e.pointerType === 'touch'); wake(); }
+  if (state.mode === 'ocean') { ocean.pointer(e.clientX, e.clientY, e.pointerType === 'touch'); ocean.poke(e.clientX, e.clientY); wake(); }
 });
 addEventListener('keydown', e => {
   if (state.mode === 'floor') {
@@ -218,8 +219,9 @@ addEventListener('pointermove', e => {
   mouse[0] = e.clientX / innerWidth * 2 - 1;
   mouse[1] = 1 - e.clientY / innerHeight * 2;
   ocean.pointer(e.clientX, e.clientY, e.pointerType === 'touch');
+  critters.cursor.x = e.clientX; critters.cursor.y = e.clientY; critters.cursor.on = true;
 });
-document.addEventListener('pointerleave', () => mouse[0] = mouse[1] = 0);
+document.addEventListener('pointerleave', () => { mouse[0] = mouse[1] = 0; critters.cursor.on = false; });
 addEventListener('resize', () => { glass.resize(); ocean.resize(); rise.resize(); });
 function wake() { if (sound.ctx && sound.ctx.state !== 'running') sound.ctx.resume(); }
 
@@ -256,12 +258,6 @@ function frame(now) {
     const depth = calmMotion ? 0 : CONFIG.mouseDepth;
     for (let i = 0; i < 2; i++) look[i] += (mouse[i] * depth - look[i]) * (1 - Math.exp(-dt * 4));
     state.burst *= Math.exp(-dt * 3.5);
-    // the menu text tilts a little with the mouse (only touched when it actually moves)
-    const ry = look[0] * 8, rx = look[1] * 6;
-    if (state.mode === 'menu' && (Math.abs(ry - tiltY) > .03 || Math.abs(rx - tiltX) > .03)) {
-      tiltX = rx; tiltY = ry;
-      stageEl.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-    }
     if (state.mode === 'menu' || state.mode === 'idle') critters.frame(dt, state.time);
     glass.draw({ look, leave: smooth(state.leave), fadeIn: smooth(state.time / 1.5) });
   }

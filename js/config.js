@@ -20,6 +20,7 @@ const CONFIG = {
   floorCallPitch: 0.8,         // 1 = unchanged, lower = deeper
   floorCallMuffle: 650,        // low-pass in Hz, lower = more muffled
 
+  touchVolume: 1,              // volume of the small notes when you touch things (0 turns them off)
   eyeSoundVolume: 0.9,         // the low, uneasy sound when the giant eye opens (0 turns it off)
 
   // Glass shades (RGB, 0 to 1)
